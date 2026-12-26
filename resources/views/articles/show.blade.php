@@ -93,6 +93,11 @@
         .article-content table tbody tr:hover {
             background: color-mix(in srgb, var(--primary) 6%, transparent);
         }
+        /* 手機：寬表格在自己的範圍內左右捲動，長網址與 code 可斷行，不撐寬整頁 */
+        @media (max-width: 640px) {
+            .article-content { overflow-wrap: break-word; }
+            .article-content table { display: block; overflow-x: auto; }
+        }
         .comment-panel { margin-top: 30px; }
         .comment-item { border-top: 1px solid var(--border); padding: 12px 0; }
         .comment-item p { margin: 0 0 6px; }
