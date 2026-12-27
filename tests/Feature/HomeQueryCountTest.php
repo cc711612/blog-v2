@@ -10,7 +10,7 @@ class HomeQueryCountTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_home_sidebar_does_not_run_full_listing_queries(): void
+    public function test_home_does_not_run_extra_listing_queries(): void
     {
         DB::table('users')->insert([
             'id' => 32, 'name' => 'Roy', 'email' => 'roy@example.com', 'password' => 'x',
@@ -28,13 +28,13 @@ class HomeQueryCountTest extends TestCase
         $html = $this->get('/')->assertOk()->getContent();
         $count = count(DB::getQueryLog());
 
-        // 改前 21 個查詢（2 次分頁 count/select/author + 10+5 次留言 COUNT）；改後 15 個
-        $this->assertLessThanOrEqual(15, $count);
+        // 分頁 count/select/author 3 個 + 每篇留言 COUNT 10 個 + 分類列 1 個（只取 id、seo）
+        $this->assertLessThanOrEqual(14, $count);
 
-        // 側欄「最新文章」維持由新到舊的 5 篇
-        preg_match('#<aside class="sidebar">.*?最新文章(.*?)</ul>#s', $html, $m);
-        $this->assertSame(5, substr_count($m[1], '<li>'));
-        $this->assertLessThan(strpos($m[1], 'Post 11'), strpos($m[1], 'Post 12'));
-        $this->assertStringNotContainsString('Post 7', $m[1]);
+        // 側欄已移除：列表由新到舊 10 篇，每篇只出現一次
+        $this->assertStringNotContainsString('<aside', $html);
+        $this->assertSame(10, substr_count($html, 'class="article-item"'));
+        $this->assertSame(1, substr_count($html, '>Post 12</a>'));
+        $this->assertLessThan(strpos($html, '>Post 11</a>'), strpos($html, '>Post 12</a>'));
     }
 }

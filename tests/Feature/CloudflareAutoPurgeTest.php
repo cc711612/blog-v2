@@ -60,6 +60,11 @@ class CloudflareAutoPurgeTest extends TestCase
             'https://blog.test/?page=1',
             'https://blog.test/article?page=2',
             'https://blog.test/?page=2',
+            ...collect(['ai', 'laravel', 'ops', 'deploy', 'database', 'network'])->flatMap(fn (string $slug) => [
+                "https://blog.test/category/{$slug}",
+                "https://blog.test/category/{$slug}?page=1",
+                "https://blog.test/category/{$slug}?page=2",
+            ])->all(),
         ];
     }
 
@@ -88,6 +93,22 @@ class CloudflareAutoPurgeTest extends TestCase
 
             return ! in_array('https://blog.test/article?page=4', $job->urls, true);
         });
+    }
+
+    public function test_category_pagination_urls_cover_every_page_plus_one_extra(): void
+    {
+        $this->assertSame('/category/ai?page=2', route('categories.show', ['category' => 'ai', 'page' => 2], false));
+        Bus::fake();
+        foreach (range(101, 111) as $i) {
+            $this->makeArticle(['id' => $i, 'slug' => "p-{$i}", 'title' => "P {$i}", 'seo' => ['category' => 'ai']]);
+        }
+
+        // 第 11 篇存檔時 AI 有 2 頁，清 page=1..3
+        Bus::assertDispatchedAfterResponse(PurgeCloudflareCacheJob::class, fn (PurgeCloudflareCacheJob $job) => in_array('https://blog.test/article/111/p-111', $job->urls, true)
+            && in_array('https://blog.test/category/ai', $job->urls, true)
+            && in_array('https://blog.test/category/ai?page=3', $job->urls, true)
+            && ! in_array('https://blog.test/category/ai?page=4', $job->urls, true)
+            && in_array('https://blog.test/category/network', $job->urls, true));
     }
 
     public function test_unpublish_purges_page_that_disappears(): void

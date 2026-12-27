@@ -53,12 +53,16 @@ class ArticleInMemoryRepository implements ArticleRepositoryInterface
      * @param int $page
      * @param int $perPage
      * @param string $search
+     * @param  array<int, int>|null  $ids
      * @return LengthAwarePaginator
      */
-    public function paginatePublishedByUser(int $userId, int $page, int $perPage, string $search = ''): LengthAwarePaginator
+    public function paginatePublishedByUser(int $userId, int $page, int $perPage, string $search = '', ?array $ids = null): LengthAwarePaginator
     {
         $filtered = $this->dataset()
             ->filter(fn (ArticleEntity $article) => $article->status === 1 && $article->userId === $userId)
+            ->when($ids !== null, fn (Collection $items) => $items->filter(
+                fn (ArticleEntity $article) => in_array($article->id, $ids, true)
+            ))
             ->when($search !== '', function (Collection $items) use ($search) {
                 return $items->filter(function (ArticleEntity $article) use ($search) {
                     return Str::contains(Str::lower($article->title), Str::lower($search))
@@ -114,5 +118,30 @@ class ArticleInMemoryRepository implements ArticleRepositoryInterface
             ->sortByDesc(fn (ArticleEntity $article) => $article->id)
             ->take($limit)
             ->values();
+    }
+
+    /**
+     * @param int $userId
+     * @param  array<int, int>  $ids
+     * @return Collection<int, ArticleEntity>
+     */
+    public function publishedByIds(int $userId, array $ids): Collection
+    {
+        return $this->dataset()
+            ->filter(fn (ArticleEntity $article) => $article->status === 1 && $article->userId === $userId && in_array($article->id, $ids, true))
+            ->sortBy(fn (ArticleEntity $article) => array_search($article->id, $ids, true))
+            ->values();
+    }
+
+    /**
+     * @param int $userId
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function publishedSeoByUser(int $userId): Collection
+    {
+        return $this->dataset()
+            ->filter(fn (ArticleEntity $article) => $article->status === 1 && $article->userId === $userId)
+            ->sortByDesc(fn (ArticleEntity $article) => $article->id)
+            ->mapWithKeys(fn (ArticleEntity $article) => [$article->id => $article->seo]);
     }
 }

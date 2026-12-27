@@ -96,6 +96,7 @@ Route::get('/manifest.json', function (): JsonResponse {
 
 Route::get('/', [ArticleController::class, 'index'])->name('home');
 Route::get('/article', [ArticleController::class, 'index'])->name('articles.index');
+Route::get('/category/{category}', [ArticleController::class, 'category'])->name('categories.show');
 Route::get('/article/{id}/{slug?}', [ArticleController::class, 'show'])->whereNumber('id')->name('articles.show');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap.xml');
 Route::get('/feed.xml', [FeedController::class, 'index'])->name('feed.xml');

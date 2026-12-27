@@ -14,13 +14,17 @@ use Illuminate\Support\Collection;
  */
 class EloquentArticleRepository implements ArticleRepositoryInterface
 {
-    public function paginatePublishedByUser(int $userId, int $page, int $perPage, string $search = ''): LengthAwarePaginator
+    public function paginatePublishedByUser(int $userId, int $page, int $perPage, string $search = '', ?array $ids = null): LengthAwarePaginator
     {
         $query = Article::query()
             ->with('author')
             ->where('status', 1)
             ->where('user_id', $userId)
             ->orderByDesc('id');
+
+        if ($ids !== null) {
+            $query->whereIn('id', $ids);
+        }
 
         if ($search !== '') {
             $query->where(function ($builder) use ($search) {
@@ -76,6 +80,35 @@ class EloquentArticleRepository implements ArticleRepositoryInterface
             ->limit($limit)
             ->get()
             ->map(fn (Article $article) => $this->toEntity($article));
+    }
+
+    /**
+     * @return Collection<int, ArticleEntity>
+     */
+    public function publishedByIds(int $userId, array $ids): Collection
+    {
+        return Article::query()
+            ->with('author')
+            ->where('status', 1)
+            ->where('user_id', $userId)
+            ->whereIn('id', $ids)
+            ->get()
+            ->sortBy(fn (Article $article) => array_search((int) $article->id, $ids, true))
+            ->values()
+            ->map(fn (Article $article) => $this->toEntity($article));
+    }
+
+    /**
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function publishedSeoByUser(int $userId): Collection
+    {
+        return Article::query()
+            ->where('status', 1)
+            ->where('user_id', $userId)
+            ->orderByDesc('id')
+            ->get(['id', 'seo'])
+            ->mapWithKeys(fn (Article $article) => [(int) $article->id => $article->seo]);
     }
 
     /**

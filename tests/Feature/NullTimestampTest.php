@@ -49,6 +49,7 @@ class NullTimestampTest extends TestCase
     {
         $this->get('/article/6/half')
             ->assertOk()
-            ->assertSee('2026-01-02 03:04:05');
+            ->assertSee('更新於 <time datetime="2026-01-02">2026-01-02</time>', false)
+            ->assertSee('<meta property="article:modified_time" content="2026-01-02T03:04:05+08:00">', false);
     }
 }

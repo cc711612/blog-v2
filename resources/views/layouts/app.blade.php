@@ -27,7 +27,7 @@
     <link href="{{ url('/images/icons/blog-splash-1668x2224.png') }}?v=20261015" media="(device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2)" rel="apple-touch-startup-image" />
     <link href="{{ url('/images/icons/blog-splash-1668x2388.png') }}?v=20261015" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2)" rel="apple-touch-startup-image" />
     <link href="{{ url('/images/icons/blog-splash-2048x2732.png') }}?v=20261015" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)" rel="apple-touch-startup-image" />
-    <title>@yield('title', 'Roy-Try-Catch')</title>
+    <title>@yield('title', config('seo.site_name'))</title>
     @yield('meta')
     <link rel="alternate" type="application/rss+xml" title="{{ config('seo.site_name') }}" href="{{ route('feed.xml') }}">
     @if(config('services.google.tag') || config('services.google.analytics_id'))
@@ -56,6 +56,7 @@
             --text: #1f2937;
             --muted: #6b7280;
             --primary: #0f766e;
+            --on-primary: #ffffff;
             --accent: #c2410c;
             --border: #d1d5db;
             --code-bg: #2f333d;
@@ -68,6 +69,7 @@
             --text: #e5e7eb;
             --muted: #9ca3af;
             --primary: #14b8a6;
+            --on-primary: #0f172a;
             --accent: #fb923c;
             --border: #374151;
             --code-bg: #111827;
@@ -80,6 +82,8 @@
             font-family: "Noto Sans TC", "Segoe UI", sans-serif;
             background: radial-gradient(circle at top right, rgba(20, 184, 166, 0.12), transparent 40%), var(--bg);
             color: var(--text);
+            /* 長網址、長英文字串可斷行，不撐寬整頁 */
+            overflow-wrap: break-word;
         }
         .container { max-width: 960px; margin: 0 auto; padding: 24px 16px 80px; }
         .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -87,31 +91,25 @@
         .theme-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 8px 12px; border-radius: 999px; cursor: pointer; }
         .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 24px; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.09); }
         .hero { margin-bottom: 18px; }
+        .hero p { margin: 10px 0 0; line-height: 1.6; }
         .hero h1 { margin: 0; font-size: 2rem; letter-spacing: 0.01em; }
-        .content-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; align-items: start; }
         .article-item { background: color-mix(in srgb, var(--surface) 90%, transparent); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
         .article-item + .article-item { margin-top: 12px; }
         .article-item h2 { margin: 0 0 8px; font-size: 1.2rem; line-height: 1.4; }
         .article-item p { margin: 0 0 8px; color: var(--muted); }
-        .sidebar { display: grid; gap: 12px; }
-        .side-card { border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 96%, transparent), var(--surface)); }
-        .side-card h3 { margin: 0 0 10px; font-size: 0.98rem; color: var(--text); }
-        .side-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-        .side-list li { display: grid; gap: 3px; }
-        .side-list a { text-decoration: none; color: var(--text); font-size: 0.94rem; }
-        .side-list small { color: var(--muted); font-size: 0.78rem; }
-        .tags { display: flex; flex-wrap: wrap; gap: 7px; }
-        .tags a { text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--surface); border-radius: 999px; font-size: 0.83rem; padding: 5px 10px; }
+        .categories { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+        .categories a { display: inline-flex; align-items: center; min-height: 40px; border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; background: var(--surface); color: var(--text); font-size: 0.9rem; text-decoration: none; }
+        .categories a[aria-current] { border-color: var(--primary); background: var(--primary); color: var(--on-primary); font-weight: 700; }
         .meta { color: var(--muted); font-size: 0.9rem; }
         a { color: var(--primary); }
         .pager { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 8px; }
-        .pager a { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; text-decoration: none; color: var(--text); background: var(--surface); }
+        .pager a { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; text-decoration: none; color: var(--text); background: var(--surface); }
         .pager a.active { border-color: var(--primary); color: var(--primary); font-weight: 700; }
         article h2, article h3 { color: var(--text); }
         article p { line-height: 1.8; }
         .error { color: #dc2626; margin: 0; }
         .search { display: flex; gap: 8px; margin: 14px 0 16px; }
-        .search input { flex: 1; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); padding: 10px; }
+        .search input { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); padding: 10px; }
         .site-footer { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); text-align: center; }
         .social-links { display: inline-flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
         .social-links a {
@@ -135,8 +133,6 @@
             .container { padding: 18px 12px 56px; }
             .article-item h2 { font-size: 1.2rem; }
             .hero h1 { font-size: 1.7rem; }
-            .content-grid { grid-template-columns: 1fr; }
-            .sidebar { order: -1; }
         }
     </style>
     @stack('page-styles')
@@ -145,8 +141,8 @@
 @include('layouts.tracking_noscript')
 <div class="container">
     <div class="topbar">
-        <a class="brand" href="{{ route('articles.index') }}">Roy-Try-Catch</a>
-        <button id="themeToggle" class="theme-btn" type="button">Theme</button>
+        <a class="brand" href="{{ route('articles.index') }}">{{ config('seo.site_name') }}</a>
+        <button id="themeToggle" class="theme-btn" type="button">外觀：跟隨系統</button>
     </div>
 
     <main class="panel">
@@ -182,6 +178,7 @@
             }
             root.dataset.theme = mode;
         };
+        const label = (mode) => '外觀：' + (mode === 'light' ? '淺色' : mode === 'dark' ? '深色' : '跟隨系統');
         apply(saved);
         const btn = document.getElementById('themeToggle');
         btn?.addEventListener('click', () => {
@@ -189,10 +186,10 @@
             const next = current === 'light' ? 'dark' : current === 'dark' ? 'system' : 'light';
             localStorage.setItem('theme', next);
             apply(next);
-            btn.textContent = `Theme: ${next}`;
+            btn.textContent = label(next);
         });
         if (btn) {
-            btn.textContent = `Theme: ${saved}`;
+            btn.textContent = label(saved);
         }
     })();
 </script>

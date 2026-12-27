@@ -124,6 +124,7 @@ php artisan test
 ### 6) 主要路由
 
 - `GET /`、`GET /article`：文章列表
+- `GET /category/{category}`：分類列表（分類與「接著看」設定在 `config/categories.php`）
 - `GET /article/{id}`：文章內頁
 - `GET /api/articles`：文章 API
 - `POST /api/comments`：留言 API
@@ -252,6 +253,7 @@ Optional tracking env vars:
 ### 6) Main Routes
 
 - `GET /`, `GET /article` - article list
+- `GET /category/{category}` - category list (categories and related articles: `config/categories.php`)
 - `GET /article/{id}` - article detail
 - `GET /api/articles` - article API
 - `POST /api/comments` - comment API
