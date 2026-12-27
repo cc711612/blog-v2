@@ -44,7 +44,7 @@ class CategoryPageTest extends TestCase
      */
     private function listedIds(string $html): array
     {
-        preg_match_all('#<h2>\s*<a href="[^"]*/article/(\d+)/#', $html, $m);
+        preg_match_all('#<h2>\s*<a class="cover" href="[^"]*/article/(\d+)/#', $html, $m);
 
         return array_map('intval', $m[1]);
     }
@@ -78,7 +78,8 @@ class CategoryPageTest extends TestCase
                 ->assertDontSee('noindex')
                 ->getContent();
             $this->assertMatchesRegularExpression('#<a href="[^"]*/category/'.$slug.'"\s+aria-current="page"\s*>#', $html);
-            $this->assertSame(1, substr_count($html, 'aria-current="page"'));
+            // 分類列一個；超過一頁時，分頁列的目前頁也有一個
+            $this->assertSame($count > 10 ? 2 : 1, substr_count($html, 'aria-current="page"'));
 
             $ids = $this->listedIds($html);
             if ($count > 10) {
@@ -155,7 +156,7 @@ class CategoryPageTest extends TestCase
         $this->assertSame(1, substr_count($this->get('/sitemap.xml')->getContent(), '/category/'));
     }
 
-    public function test_card_hides_zero_comments_and_leading_foreword(): void
+    public function test_latest_hides_leading_foreword_and_rows_hide_zero_comments(): void
     {
         $this->insertArticle(95, ['content' => '<h2>前言</h2><p>第一句提到前言兩字。</p>']);
         $this->insertArticle(94);
@@ -167,11 +168,11 @@ class CategoryPageTest extends TestCase
         $html = $this->get('/')->assertOk()->getContent();
         $this->assertStringContainsString('<p>第一句提到前言兩字。</p>', $html);
         $this->assertSame(1, substr_count($html, '則留言'));
-        $this->assertStringContainsString('</time>・1 則留言', $html);
+        $this->assertStringContainsString('<span class="row-replies">1 則留言</span>', $html);
         $this->assertStringNotContainsString('comments', $html);
     }
 
-    public function test_card_excerpt_is_escaped_exactly_once(): void
+    public function test_latest_excerpt_is_escaped_exactly_once(): void
     {
         $this->insertArticle(95, ['content' => '<p>N+1 &lt;script&gt;alert(1)&lt;/script&gt; &amp; B</p>']);
 
@@ -183,5 +184,131 @@ class CategoryPageTest extends TestCase
         $this->get('/article?search='.urlencode('<b>x</b>'))->assertOk()
             ->assertSee('找不到和「&lt;b&gt;x&lt;/b&gt;」有關的文章。換個關鍵字，或從上面的分類找。', false)
             ->assertDontSee('<b>x</b>', false);
+    }
+
+    /**
+     * @return array<int, string> 年份與文章標題，依畫面順序
+     */
+    private function sequence(string $url): array
+    {
+        preg_match_all('#<p class="year">(\d+)</p>|<a class="cover"[^>]*>([^<]*)</a>#', $this->get($url)->assertOk()->getContent(), $m, PREG_SET_ORDER);
+
+        return array_map(fn (array $row) => $row[2] ?? $row[1], $m);
+    }
+
+    public function test_year_is_inserted_when_it_changes_and_always_leads_except_on_home(): void
+    {
+        foreach ([95 => '2026-03-01', 94 => '2026-02-01', 93 => '2025-12-31', 91 => '2025-01-01', 87 => '2023-05-05'] as $id => $date) {
+            $this->insertArticle($id, ['created_at' => $date.' 00:00:00']);
+        }
+
+        $this->assertSame(['Post 95', 'Post 94', '2025', 'Post 93', 'Post 91', '2023', 'Post 87'], $this->sequence('/'));
+        $withYear = ['2026', 'Post 95', 'Post 94', '2025', 'Post 93', 'Post 91', '2023', 'Post 87'];
+        $this->assertSame($withYear, $this->sequence('/category/ai'));
+        $this->assertSame($withYear, $this->sequence('/article?search=Post'));
+        // 年份不是標題標籤
+        $this->assertDoesNotMatchRegularExpression('#<h\d[^>]*>\s*2025#', $this->get('/')->getContent());
+    }
+
+    public function test_year_leads_second_page_even_when_same_as_first_page(): void
+    {
+        foreach (range(101, 112) as $id) {
+            $this->insertArticle($id);
+        }
+
+        $this->assertSame('2026', $this->sequence('/article?page=2')[0]);
+        $this->assertNotContains('2026', $this->sequence('/'));
+    }
+
+    public function test_leading_bracket_is_removed_only_in_lists_and_only_with_category(): void
+    {
+        $this->insertArticle(95, ['title' => '【AI】第一篇【保留】', 'created_at' => '2026-01-04 00:00:00']);
+        $this->insertArticle(94, ['title' => ' 【AI】 第二篇', 'created_at' => '2026-01-03 00:00:00']);
+        $this->insertArticle(93, ['title' => '【只有括號】', 'created_at' => '2026-01-02 00:00:00']);
+        $this->insertArticle(60, ['title' => '【API】無分類', 'created_at' => '2026-01-01 00:00:00']);
+
+        $this->assertSame(['第一篇【保留】', '第二篇', '【只有括號】', '【API】無分類'], $this->sequence('/'));
+
+        $this->get('/article/95/post-95')->assertOk()
+            ->assertSee('<h1>【AI】第一篇【保留】</h1>', false)
+            ->assertSee('<title>【AI】第一篇【保留】</title>', false)
+            ->assertSee('"headline":"【AI】第一篇【保留】"', false);
+        $this->assertSame(['【只有括號】', '第二篇', '【API】無分類'], $this->sequence('/article/95/post-95'));
+        $this->get('/feed.xml')->assertOk()->assertSee('【AI】第一篇【保留】');
+    }
+
+    public function test_title_with_only_bracket_and_unicode_spaces_keeps_original_in_lists_and_related(): void
+    {
+        $this->insertArticle(95, ['title' => '主文', 'created_at' => '2026-01-05 00:00:00']);
+        $this->insertArticle(94, ['title' => "【只有】\u{3000}", 'created_at' => '2026-01-04 00:00:00']);
+        $this->insertArticle(93, ['title' => "【只有】\u{200B}\u{00A0}", 'created_at' => '2026-01-03 00:00:00']);
+        $this->insertArticle(87, ['title' => "\u{3000}【AI】\u{3000}標題", 'created_at' => '2026-01-02 00:00:00']);
+
+        $expected = ["【只有】\u{3000}", "【只有】\u{200B}\u{00A0}", '標題'];
+        $this->assertSame(['主文', ...$expected], $this->sequence('/'));
+        $this->assertSame(['2026', '主文', ...$expected], $this->sequence('/category/ai'));
+        $this->assertEqualsCanonicalizing($expected, $this->sequence('/article/95/post-95'));
+    }
+
+    public function test_row_shows_category_text_and_omits_it_without_category(): void
+    {
+        $this->insertArticle(95);
+        $this->insertArticle(94);
+        $this->insertArticle(60);
+
+        $html = $this->get('/')->assertOk()
+            ->assertSee('最新 · <time datetime="2026-01-02">2026-01-02</time> · AI</div>', false)
+            ->assertSee('<time datetime="2026-01-02">01-02</time>', false)
+            ->getContent();
+        $this->assertSame(2, substr_count($html, 'class="article-item row"'));
+        $this->assertSame(1, substr_count($html, '<span class="row-category">AI</span>'));
+    }
+
+    public function test_only_first_page_of_home_uses_large_header_and_every_page_has_one_h1(): void
+    {
+        foreach ([...range(101, 111), 95] as $id) {
+            $this->insertArticle($id);
+        }
+        $intro = '我是 Roy，寫後端，也自己顧主機。這裡記我踩過的坑，還有正在用的 AI 工具。';
+
+        foreach (['/', '/article'] as $url) {
+            $html = $this->get($url)->assertOk()->assertSee($intro)->assertSee('<h1>Roy 的技術筆記</h1>', false)->getContent();
+            $this->assertStringContainsString('<header class="top top-home">', $html);
+            $this->assertStringNotContainsString('class="brand"', $html);
+            $this->assertSame(1, substr_count($html, 'class="latest"'));
+            $this->assertSame(1, substr_count($html, '<h1'));
+            $this->assertStringNotContainsString($intro, substr($html, 0, strpos($html, '<body')));
+        }
+        $small = [
+            '/article?page=2' => '文章列表 第 2 頁', '/category/ai' => 'AI',
+            '/article?search='.urlencode('<Post>') => '搜尋：&lt;Post&gt;', '/article/95/post-95' => 'Post 95',
+        ];
+        foreach ($small as $url => $h1) {
+            $html = $this->get($url)->assertOk()->assertDontSee($intro)->assertSee('<h1>'.$h1.'</h1>', false)->getContent();
+            $this->assertStringContainsString('<a class="brand" href="'.route('home').'">', $html);
+            $this->assertStringNotContainsString('class="latest"', $html);
+            $this->assertSame(1, substr_count($html, '<h1'));
+            $this->assertSame(1, substr_count($html, 'id="themeToggle"'));
+        }
+    }
+
+    public function test_pager_marks_current_page_and_search_keeps_keyword(): void
+    {
+        foreach (range(101, 112) as $id) {
+            $this->insertArticle($id);
+        }
+
+        $html = $this->get('/article?search=Post&page=2')->assertOk()->assertSee('value="Post"', false)->getContent();
+        preg_match_all('#<a\s+aria-current="page"\s+href="([^"]*)"\s*>(\d+)</a>#', $html, $m);
+        $this->assertSame(['2'], $m[2]);
+        $this->assertStringContainsString('search=Post', html_entity_decode($m[1][0]));
+    }
+
+    public function test_only_collapsed_empty_ad_slots_are_hidden(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+
+        $this->assertStringContainsString('ins.adsbygoogle[data-ad-status="unfilled"][style*="width: 0px"] > div { display: none !important; }', $html);
+        $this->assertSame(1, substr_count($html, 'adsbygoogle'));
     }
 }

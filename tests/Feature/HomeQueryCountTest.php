@@ -33,7 +33,8 @@ class HomeQueryCountTest extends TestCase
 
         // 側欄已移除：列表由新到舊 10 篇，每篇只出現一次
         $this->assertStringNotContainsString('<aside', $html);
-        $this->assertSame(10, substr_count($html, 'class="article-item"'));
+        $this->assertSame(1, substr_count($html, 'class="latest"'));
+        $this->assertSame(9, substr_count($html, 'class="article-item row"'));
         $this->assertSame(1, substr_count($html, '>Post 12</a>'));
         $this->assertLessThan(strpos($html, '>Post 11</a>'), strpos($html, '>Post 12</a>'));
     }

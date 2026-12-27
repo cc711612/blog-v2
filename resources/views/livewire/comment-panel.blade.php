@@ -11,7 +11,7 @@
     <div class="comment-list">
         @forelse($comments as $comment)
             <article class="comment-item">
-                <p>{{ $comment->content }}</p>
+                <p>{{ \App\Support\CommentText::display($comment->content) }}</p>
                 <small>{{ $comment->authorName }} • {{ $comment->createdAt->format('Y-m-d H:i') }}</small>
             </article>
         @empty
