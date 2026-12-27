@@ -51,27 +51,29 @@
     </script>
     <style>
         :root {
-            --bg: #f6f7f9;
-            --surface: #ffffff;
-            --text: #1f2937;
-            --muted: #6b7280;
-            --primary: #0f766e;
-            --on-primary: #ffffff;
-            --accent: #c2410c;
-            --border: #d1d5db;
+            --bg: #ffffff;
+            --text: #0f1830;
+            --muted: #55607a;
+            --link: #b23c07;
+            --line: #e3e7ee;
+            --rule: #0f1830;
+            --field: #7f899c;
+            --inline-code: #f4f6f9;
+            --focus: #0f1830;
             --code-bg: #2f333d;
             --code-text: #cdd3de;
             --code-border: #292c33;
         }
         [data-theme="dark"] {
-            --bg: #0f172a;
-            --surface: #111827;
-            --text: #e5e7eb;
-            --muted: #9ca3af;
-            --primary: #14b8a6;
-            --on-primary: #0f172a;
-            --accent: #fb923c;
-            --border: #374151;
+            --bg: #111a2c;
+            --text: #e8ecf4;
+            --muted: #a7b0c2;
+            --link: #fb923c;
+            --line: #2b3750;
+            --rule: #e8ecf4;
+            --field: #71809c;
+            --inline-code: #1a2540;
+            --focus: #ffffff;
             --code-bg: #111827;
             --code-text: #e5e7eb;
             --code-border: #374151;
@@ -79,93 +81,85 @@
         * { box-sizing: border-box; }
         body {
             margin: 0;
-            font-family: "Noto Sans TC", "Segoe UI", sans-serif;
-            background: radial-gradient(circle at top right, rgba(20, 184, 166, 0.12), transparent 40%), var(--bg);
+            font-family: "Noto Sans TC", "PingFang TC", "Segoe UI", sans-serif;
+            line-height: 1.6;
+            background: var(--bg);
             color: var(--text);
-            /* 長網址、長英文字串可斷行，不撐寬整頁 */
+            {{-- 長網址、長英文字串可斷行，不撐寬整頁 --}}
             overflow-wrap: break-word;
         }
-        .container { max-width: 960px; margin: 0 auto; padding: 24px 16px 80px; }
-        .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-        .brand { color: var(--primary); text-decoration: none; font-weight: 700; letter-spacing: 0.04em; }
-        .theme-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 8px 12px; border-radius: 999px; cursor: pointer; }
-        .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 24px; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.09); }
-        .hero { margin-bottom: 18px; }
-        .hero p { margin: 10px 0 0; line-height: 1.6; }
-        .hero h1 { margin: 0; font-size: 2rem; letter-spacing: 0.01em; }
-        .article-item { background: color-mix(in srgb, var(--surface) 90%, transparent); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
-        .article-item + .article-item { margin-top: 12px; }
-        .article-item h2 { margin: 0 0 8px; font-size: 1.2rem; line-height: 1.4; }
-        .article-item p { margin: 0 0 8px; color: var(--muted); }
-        .categories { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
-        .categories a { display: inline-flex; align-items: center; min-height: 40px; border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; background: var(--surface); color: var(--text); font-size: 0.9rem; text-decoration: none; }
-        .categories a[aria-current] { border-color: var(--primary); background: var(--primary); color: var(--on-primary); font-weight: 700; }
-        .meta { color: var(--muted); font-size: 0.9rem; }
-        a { color: var(--primary); }
-        .pager { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 8px; }
-        .pager a { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; text-decoration: none; color: var(--text); background: var(--surface); }
-        .pager a.active { border-color: var(--primary); color: var(--primary); font-weight: 700; }
-        article h2, article h3 { color: var(--text); }
-        article p { line-height: 1.8; }
-        .error { color: #dc2626; margin: 0; }
-        .search { display: flex; gap: 8px; margin: 14px 0 16px; }
-        .search input { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); padding: 10px; }
-        .site-footer { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); text-align: center; }
-        .social-links { display: inline-flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
-        .social-links a {
-            min-height: 38px;
-            border-radius: 999px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 7px;
-            padding: 8px 12px;
-            text-decoration: none;
-            border: 1px solid var(--border);
-            color: var(--text);
-            background: color-mix(in srgb, var(--surface) 90%, transparent);
-            font-weight: 600;
-            font-size: 0.82rem;
-        }
-        .social-links svg { width: 15px; height: 15px; }
-        .site-footer small { display: block; margin-top: 10px; color: var(--muted); }
-        @media (max-width: 768px) {
-            .container { padding: 18px 12px 56px; }
-            .article-item h2 { font-size: 1.2rem; }
-            .hero h1 { font-size: 1.7rem; }
+        a { color: var(--link); text-underline-offset: 3px; }
+        :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+        .wrap, .container { max-width: 840px; margin: 0 auto; padding: 0 20px; }
+        .meta { color: var(--muted); font-size: 0.9375rem; }
+        .top { --focus: #ffffff; background: #0b1220; color: #ffffff; }
+        .top .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; }
+        .brand { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; color: inherit; font-weight: 600; text-decoration: none; }
+        .mark { display: inline-flex; align-items: flex-end; font: 800 1.875rem/1 Arial, Helvetica, sans-serif; letter-spacing: -0.03em; }
+        .mark i { width: 0.2em; height: 0.2em; margin: 0 0 0.13em 0.08em; background: #f97316; }
+        {{-- 固定最小寬度：切換外觀時文字長短不同，不推動旁邊的標題 --}}
+        .theme-btn { margin-left: auto; min-width: min(7em, 100%); min-height: 40px; border: 0; padding: 0; background: none; color: #c3cad9; font: inherit; font-size: 0.875rem; text-align: right; cursor: pointer; }
+        .top-home .wrap { flex-wrap: nowrap; gap: 34px; padding-block: 26px; }
+        .top-home .mark { font-size: 6.5rem; }
+        .intro { flex: 1; min-width: 0; }
+        .intro-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; color: #c3cad9; }
+        .intro h1 { margin: 0; font-size: 1.0625rem; font-weight: 600; }
+        .intro p { margin: 0; font-size: 1.3125rem; font-weight: 500; line-height: 1.65; }
+        .links { display: flex; flex-wrap: wrap; column-gap: 18px; font-size: 0.875rem; }
+        .links a { padding: 8px 0; color: inherit; text-underline-offset: 4px; }
+        .intro .links { margin-top: 4px; color: #c3cad9; }
+        {{-- 列表與「接著看」共用的一行：日期、標題、分類；手機標題在上 --}}
+        .row { position: relative; display: grid; grid-template-columns: 3.9rem minmax(0, 1fr) 6rem; column-gap: 14px; align-items: baseline; border-bottom: 1px solid var(--line); padding: 12px 0; color: var(--muted); font-size: 0.8125rem; }
+        .row h2, .row h3 { grid-area: 1 / 2 / span 2; margin: 0; color: var(--text); font-size: 1.0625rem; font-weight: 600; line-height: 1.5; }
+        .row time { grid-area: 1 / 1; font: 0.875rem ui-monospace, Menlo, monospace; }
+        .row-category, .row-replies { grid-column: 3; text-align: right; }
+        .row-category { grid-row: 1; }
+        .row-replies { grid-row: 2; }
+        .cover { color: inherit; text-decoration: none; }
+        .cover::after { content: ""; position: absolute; inset: 0; }
+        .cover:hover { text-decoration: underline; }
+        .cover:focus-visible { outline: 0; }
+        .cover:focus-visible::after { outline: 2px solid var(--focus); outline-offset: 2px; }
+        .site-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 18px; margin-top: 40px; border-top: 1px solid var(--line); padding: 14px 0 40px; color: var(--muted); font-size: 0.875rem; }
+        {{-- AdSense 沒廣告可放時把外框縮成 0 並置中，內層仍是原寬，會往右撐出左右捲；只收掉這種空殼，有廣告的版位不受影響 --}}
+        ins.adsbygoogle[data-ad-status="unfilled"][style*="width: 0px"] > div { display: none !important; }
+        @media (max-width: 600px) {
+            .top .wrap { min-height: 52px; }
+            .top-home .wrap { align-items: flex-start; gap: 16px; padding-block: 12px 8px; }
+            .top-home .mark { padding-top: 8px; font-size: 3.25rem; }
+            .intro p { font-size: 1.0625rem; }
+            .row { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 0; row-gap: 2px; }
+            .row h2, .row h3 { grid-area: 1 / 1 / auto / -1; }
+            .row time { grid-row: 2; }
+            .row-category { grid-row: 2; }
+            .row-replies { grid-column: 2; text-align: left; }
+            .row-replies::before { content: "・"; }
         }
     </style>
     @stack('page-styles')
 </head>
 <body>
 @include('layouts.tracking_noscript')
-<div class="container">
-    <div class="topbar">
-        <a class="brand" href="{{ route('articles.index') }}">{{ config('seo.site_name') }}</a>
-        <button id="themeToggle" class="theme-btn" type="button">外觀：跟隨系統</button>
+<header class="top @yield('top-class')">
+    <div class="wrap">
+        @hasSection('intro')
+            @yield('intro')
+        @else
+            <a class="brand" href="{{ route('home') }}"><span class="mark" aria-hidden="true">R<i></i></span>{{ config('seo.site_name') }}</a>
+            @include('layouts.theme_button')
+        @endif
     </div>
-
+</header>
+{{-- AdSense 自動廣告用 div.container > main.panel > article.article-content 這個路徑找文章內的版位，改名會讓文章廣告消失 --}}
+<div class="container">
     <main class="panel">
         @yield('content')
-
-        <footer class="site-footer">
-            <div class="social-links">
-                <a href="https://github.com/cc711612" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.1.82-.26.82-.58v-2.23c-3.34.73-4.04-1.61-4.04-1.61-.55-1.38-1.33-1.75-1.33-1.75-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.23 1.84 1.23 1.07 1.83 2.8 1.3 3.48 1 .11-.77.42-1.3.76-1.6-2.66-.3-5.47-1.33-5.47-5.93 0-1.31.46-2.38 1.23-3.22-.13-.3-.53-1.52.12-3.17 0 0 1-.32 3.3 1.23a11.43 11.43 0 0 1 6 0c2.3-1.55 3.3-1.23 3.3-1.23.65 1.65.25 2.87.12 3.17.77.84 1.23 1.91 1.23 3.22 0 4.61-2.82 5.63-5.5 5.92.43.37.82 1.1.82 2.23v3.3c0 .32.22.69.83.58A12 12 0 0 0 12 .5Z"/></svg>
-                    <span>GitHub</span>
-                </a>
-                <a href="https://www.cakeresume.com/cc711612" target="_blank" rel="noopener noreferrer" aria-label="CakeResume">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M4 11h16v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7Zm16-2h-2V7a2 2 0 0 0-2-2h-1V3h-2v2h-2V3H9v2H8a2 2 0 0 0-2 2v2H4V7a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2Z"/></svg>
-                    <span>CakeResume</span>
-                </a>
-                <a href="https://www.linkedin.com/in/%E5%86%A0%E8%9E%8D-%E6%9D%8E-baa87b224/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
-                    <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M5.5 3a2.5 2.5 0 1 1 0 5.001A2.5 2.5 0 0 1 5.5 3ZM4 9h3v12H4V9Zm5 0h2.88v1.64h.04c.4-.76 1.38-1.56 2.84-1.56 3.04 0 3.6 2 3.6 4.6V21h-3v-6.44c0-1.53-.03-3.5-2.13-3.5-2.14 0-2.47 1.67-2.47 3.39V21H9V9Z"/></svg>
-                    <span>LinkedIn</span>
-                </a>
-            </div>
-            <small>Copyright &copy; {{ now()->year }} Roy</small>
-        </footer>
     </main>
+
+    <footer class="site-footer">
+        @include('layouts.profile_links')
+        <small>Copyright &copy; {{ now()->year }} Roy</small>
+    </footer>
 </div>
 <script>
     (() => {

@@ -9,9 +9,15 @@
 
 @push('page-styles')
     <style>
-        /* sanitize 會移除 inline style，圖片與圖說樣式改由這裡提供 */
+        {{-- sanitize 會移除 inline style，圖片與圖說樣式改由這裡提供 --}}
         .panel { container-type: inline-size; }
-        .article-content img { max-width: 100%; height: auto; border: 1px solid #e5e7eb; border-radius: 8px; }
+        .back { display: inline-block; margin-top: 12px; padding: 8px 0; color: var(--muted); font-size: 0.9375rem; text-decoration: none; }
+        h1 { margin: 6px 0 8px; font-size: 2rem; line-height: 1.4; }
+        h1 + .meta { margin: 0 0 24px; }
+        .article-content { font-size: 1.0625rem; line-height: 1.85; }
+        .article-content h2, .related h2, .comment-panel h2 { margin: 40px 0 12px; font-size: 1.4375rem; line-height: 1.4; }
+        .article-content h3 { margin: 28px 0 8px; font-size: 1.1875rem; line-height: 1.5; }
+        .article-content img { max-width: 100%; height: auto; border: 1px solid var(--line); }
         .article-content .article-caption { text-align: center; color: var(--muted); font-size: 14px; margin-top: -6px; }
         .article-content pre {
             box-sizing: border-box;
@@ -23,18 +29,16 @@
             overflow: auto;
             padding: 12px 15px;
             border: 1px solid var(--code-border);
-            border-radius: 6px;
             width: 100%;
         }
         .article-content pre code { color: inherit; white-space: pre; display: block; }
         .article-content .code-block {
             margin: 1.2em 0;
             border: 1px solid var(--code-border);
-            border-radius: 6px;
             background: var(--code-bg);
             overflow: hidden;
         }
-        .article-content .code-block pre { margin: 0; border: 0; border-radius: 0; }
+        .article-content .code-block pre { margin: 0; border: 0; }
         .article-content .code-toolbar {
             display: flex;
             align-items: center;
@@ -51,112 +55,55 @@
             background: transparent;
             color: var(--code-text);
             border: 1px solid var(--code-border);
-            border-radius: 4px;
             padding: 2px 10px;
             font: inherit;
             cursor: pointer;
             opacity: 0.8;
         }
         .article-content .code-copy:hover,
-        .article-content .code-copy:focus-visible { opacity: 1; border-color: var(--primary); }
+        .article-content .code-copy:focus-visible { opacity: 1; border-color: currentColor; }
+        .article-content .code-block :focus-visible { outline-color: #ffffff; outline-offset: -2px; }
         .article-content .hljs {
             background: var(--code-bg);
             color: var(--code-text);
-            border-radius: 6px;
             padding: 0;
         }
-        /* github-dark 的章節標題藍（兩種模式）與註解灰（淺色模式）在這裡的底色上對比不足 4.5 */
+        {{-- github-dark 的章節標題藍（兩種模式）與註解灰（淺色模式）在這裡的底色上對比不足 4.5 --}}
         .article-content .hljs-section { color: #79c0ff; }
         .article-content .hljs-comment, .article-content .hljs-code, .article-content .hljs-formula { color: #a3abb5; }
-        .article-content :not(pre) > code {
-            background: color-mix(in srgb, var(--primary) 14%, transparent);
-            border: 1px solid color-mix(in srgb, var(--primary) 20%, var(--border));
-            border-radius: 4px;
-            padding: 0.1em 0.3em;
-        }
-        .article-content table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 1.2em 0;
-            font-size: 0.95em;
-        }
-        .article-content table th,
-        .article-content table td {
-            border: 1px solid var(--border);
-            padding: 10px 14px;
-            text-align: left;
-            vertical-align: top;
-        }
-        .article-content table thead th {
-            background: color-mix(in srgb, var(--primary) 12%, var(--surface));
-            color: var(--text);
-            font-weight: 600;
-            white-space: nowrap;
-        }
-        .article-content table tbody tr:nth-child(even) {
-            background: color-mix(in srgb, var(--surface) 60%, transparent);
-        }
-        .article-content table tbody tr:hover {
-            background: color-mix(in srgb, var(--primary) 6%, transparent);
-        }
-        /* 手機：寬表格在自己的範圍內左右捲動，不撐寬整頁 */
+        .article-content :not(pre) > code { background: var(--inline-code); border-radius: 3px; padding: 2px 5px; font: 0.88em ui-monospace, Menlo, monospace; }
+        .article-content table { width: 100%; margin: 1.2em 0; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.6; }
+        .article-content :is(th, td) { min-width: 6.5rem; border-bottom: 1px solid var(--line); padding: 9px 12px 9px 0; text-align: left; vertical-align: top; }
+        .article-content thead th { border-bottom: 2px solid var(--rule); }
+        {{-- 手機：寬表格在自己的範圍內左右捲動，不撐寬整頁 --}}
         @media (max-width: 640px) {
             .article-content table { display: block; overflow-x: auto; }
         }
-        /* 只放大文字時寬度不變，改用內容寬度與字級的比例判斷（35.3em 約等於上面的 640px） */
+        {{-- 只放大文字時寬度不變，改用內容寬度與字級的比例判斷（35.3em 約等於上面的 640px） --}}
         @container (max-width: 35.3em) {
             .article-content table { display: block; overflow-x: auto; }
         }
-        .article-content li { line-height: 1.8; }
-        /* 行內連結的可點高度只有字高；上下補到至少 24px，不影響行距 */
+        {{-- 行內連結的可點高度只有字高；上下補到至少 24px，不影響行距 --}}
         .article-content li a { padding-block: 2px; }
-        .toc { margin: 1.2em 0; border: 1px solid var(--border); border-radius: 14px; padding: 4px 16px; }
-        .toc summary { padding: 8px 0; font-weight: 700; line-height: 1.5; cursor: pointer; }
+        .toc { margin: 24px 0; border-top: 2px solid var(--rule); border-bottom: 1px solid var(--line); font-size: 1rem; line-height: 1.5; }
+        .toc summary { padding: 10px 0; font-weight: 700; cursor: pointer; }
         .toc ol { margin: 0 0 8px; padding-left: 1.6em; }
-        .toc li a { display: block; padding: 4px 0; line-height: 1.5; }
-        .related { margin: 32px 0 40px; border-top: 1px solid var(--border); }
-        .related ul { list-style: none; margin: 0; padding: 0; }
-        .related li + li { margin-top: 12px; }
-        .related a { display: block; border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; text-decoration: none; line-height: 1.5; font-weight: 700; }
-        .related a:hover { border-color: var(--primary); }
-        .related time { display: block; font-weight: 400; }
-        .comment-panel { margin-top: 30px; }
-        .comment-item { border-top: 1px solid var(--border); padding: 12px 0; }
+        .toc li a { display: block; padding: 4px 0; }
+        .related, .comment-panel { margin-top: 40px; border-top: 2px solid var(--rule); }
+        .related h2, .comment-panel h2 { margin: 16px 0 4px; }
+        .related .row { grid-template-columns: 5.6rem minmax(0, 1fr) 6rem; }
+        .comment-item { border-top: 1px solid var(--line); padding: 12px 0; }
         .comment-item p { margin: 0 0 6px; }
         .comment-item small { color: var(--muted); }
         .comment-form { margin-top: 12px; display: grid; gap: 8px; }
-        .comment-form input, .comment-form textarea {
-            width: 100%;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            background: var(--surface);
-            color: var(--text);
-            padding: 10px;
-        }
-        .comment-form button {
-            justify-self: start;
-            border: 0;
-            border-radius: 8px;
-            background: var(--primary);
-            color: #fff;
-            padding: 10px 16px;
-            cursor: pointer;
-        }
-        .comment-tools {
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) 110px;
-            gap: 8px;
-            margin-bottom: 10px;
-        }
-        .comment-tools input, .comment-tools select {
-            width: 100%;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            background: var(--surface);
-            color: var(--text);
-            padding: 9px 10px;
-        }
-        @media (max-width: 768px) {
+        .comment-panel :is(input, select, textarea, button) { width: 100%; min-height: 44px; border: 1px solid var(--field); border-radius: 4px; padding: 8px 10px; background: var(--bg); color: var(--text); font: inherit; }
+        .comment-panel ::placeholder { color: var(--muted); opacity: 1; }
+        .comment-form button { justify-self: start; width: auto; padding-inline: 16px; font-weight: 700; cursor: pointer; }
+        .comment-tools { display: grid; grid-template-columns: minmax(0, 1fr) 7rem; gap: 8px; margin: 10px 0; }
+        @media (max-width: 600px) {
+            h1 { font-size: 1.5625rem; }
+            .article-content h2, .related h2, .comment-panel h2 { font-size: 1.3125rem; }
+            .related .row { grid-template-columns: auto minmax(0, 1fr) auto; }
             .comment-tools { grid-template-columns: minmax(0, 1fr); }
         }
     </style>
@@ -362,6 +309,12 @@
                     preEl.parentNode.insertBefore(wrapper, preEl);
                     wrapper.append(toolbar, preEl);
                 });
+                // 會左右捲的程式碼與表格要能用鍵盤聚焦才捲得動
+                document.querySelectorAll('.article-content :is(pre, pre code, table)').forEach((el) => {
+                    if (el.scrollWidth > el.clientWidth) {
+                        el.tabIndex = 0;
+                    }
+                });
             };
 
             document.addEventListener('DOMContentLoaded', highlightCodeBlocks);
@@ -400,7 +353,7 @@
 @endsection
 
 @section('content')
-    <a href="{{ route('articles.index') }}">← 回文章列表</a>
+    <a class="back" href="{{ route('articles.index') }}">← 回文章列表</a>
     <h1>{{ $article->title }}</h1>
     <p class="meta">{{ $article->authorName }}・更新於 <time datetime="{{ $article->updatedAt->toDateString() }}">{{ $article->updatedAt->format('Y-m-d') }}</time>@if($category !== null)・<a href="{{ route('categories.show', ['category' => $category['slug']]) }}">{{ $category['name'] }}</a>@endif</p>
 
@@ -411,16 +364,14 @@
     @if($related->isNotEmpty())
         <section class="related">
             <h2>接著看</h2>
-            <ul>
-                @foreach($related as $item)
-                    <li>
-                        <a href="{{ route('articles.show', ['id' => $item['id'], 'slug' => $item['slug']]) }}">
-                            {{ $item['title'] }}
-                            <time class="meta" datetime="{{ $item['created_at']->toDateString() }}">{{ $item['created_at']->format('Y-m-d') }}</time>
-                        </a>
-                    </li>
-                @endforeach
-            </ul>
+            @foreach($related as $item)
+                <div class="row">
+                    <h3><a class="cover" href="{{ route('articles.show', ['id' => $item['id'], 'slug' => $item['slug']]) }}">{{ $item['display_title'] }}</a></h3>
+                    <time datetime="{{ $item['created_at']->toDateString() }}">{{ $item['created_at']->format('Y-m-d') }}</time>
+                    @if($item['category'] !== null)<span class="row-category">{{ $item['category'] }}</span>@endif
+
+                </div>
+            @endforeach
         </section>
     @endif
 

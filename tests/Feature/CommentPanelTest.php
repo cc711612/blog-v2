@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class CommentPanelTest extends TestCase
@@ -67,5 +68,36 @@ class CommentPanelTest extends TestCase
 
         $component->set('content', 'one too many')->call('submit')->assertHasErrors('content');
         $this->assertSame(5, DB::table('comments')->where('article_id', 1)->count());
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function commentTexts(): array
+    {
+        return [
+            'outer paragraph is removed' => ['<p>謝謝大大分享！！</p>', '<p>謝謝大大分享！！</p>'],
+            'plain text' => ['感謝分享', '<p>感謝分享</p>'],
+            'code inside paragraph is kept' => ['<p>用 <div> 包，a < b && c</p>', '<p>用 &lt;div&gt; 包，a &lt; b &amp;&amp; c</p>'],
+            'code without paragraph is kept' => ['<div> 或 a < b', '<p>&lt;div&gt; 或 a &lt; b</p>'],
+            'paragraph in the middle is kept' => ['要用 <p>段落</p> 才對', '<p>要用 &lt;p&gt;段落&lt;/p&gt; 才對</p>'],
+            'two paragraphs are kept' => ['<p>一</p><p>二</p>', '<p>&lt;p&gt;一&lt;/p&gt;&lt;p&gt;二&lt;/p&gt;</p>'],
+            'pre is not a paragraph' => ['<pre>x</pre>', '<p>&lt;pre&gt;x&lt;/pre&gt;</p>'],
+            'script is escaped' => ['<p><script>alert(1)</script></p>', '<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>'],
+        ];
+    }
+
+    #[DataProvider('commentTexts')]
+    public function test_comment_shows_text_without_outer_paragraph_and_stays_escaped(string $stored, string $html): void
+    {
+        DB::table('comments')->insert([
+            'id' => 2, 'article_id' => 1, 'user_id' => 32, 'content' => $stored,
+            'status' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $rendered = Livewire::test(CommentPanel::class, ['articleId' => 1])->assertSeeHtml($html)->html();
+
+        $this->assertStringNotContainsString('<script>alert', $rendered);
+        $this->assertSame($stored, DB::table('comments')->where('id', 2)->value('content'));
     }
 }

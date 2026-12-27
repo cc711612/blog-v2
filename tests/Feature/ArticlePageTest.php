@@ -52,6 +52,16 @@ class ArticlePageTest extends TestCase
         return array_map('intval', $m[1]);
     }
 
+    public function test_article_keeps_the_element_path_used_by_adsense_auto_ads(): void
+    {
+        $this->insertArticle(95);
+
+        $this->assertMatchesRegularExpression(
+            '#<div class="container">\s*<main class="panel">(?:(?!</main>).)*<article class="article-content">#s',
+            $this->get('/article/95/post-95')->assertOk()->getContent(),
+        );
+    }
+
     public function test_related_uses_config_order_then_fills_unpublished_slots(): void
     {
         foreach ([95, 94, 93, 91, 87, 300] as $id) {

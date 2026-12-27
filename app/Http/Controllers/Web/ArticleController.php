@@ -80,7 +80,7 @@ class ArticleController extends Controller
             ->map(fn (ArticleEntity $item) => [
                 'id' => $item->id,
                 'slug' => ArticleSlug::from($item->slug, $item->title, $item->id),
-                'title' => $item->title,
+                ...$this->listLabels($item->id, $item->title, $item->seo),
                 'created_at' => $item->createdAt ?? $item->updatedAt,
             ]);
 
@@ -104,13 +104,35 @@ class ArticleController extends Controller
     private function renderIndex(LengthAwarePaginator $articles, SeoMetaData $seoMeta, string $search, ?array $category = null)
     {
         return view('articles.index', [
-            'articles' => $articles,
+            'articles' => $articles->through(fn (array $article) => [
+                ...$article,
+                ...$this->listLabels($article['id'], $article['title'], $article['seo']),
+            ]),
+            // 首頁與 /article 第 1 頁：大頁首、第一篇放大
+            'isHome' => $category === null && $search === '' && $articles->currentPage() === 1,
             'search' => $search,
             'category' => $category,
             'categories' => $this->taxonomy->publishedIdsByCategory(32)->keys()
                 ->map(fn (string $slug) => $this->taxonomy->find($slug)),
             'seoMeta' => $seoMeta,
         ]);
+    }
+
+    /**
+     * 列表與「接著看」一行上的標題和分類名稱；已有分類可看時，標題開頭的【】不重複顯示。
+     *
+     * @param  array<string, mixed>  $seo
+     * @return array{display_title: string, category: string|null}
+     */
+    private function listLabels(int $id, string $title, array $seo): array
+    {
+        $category = $this->taxonomy->find($this->taxonomy->categoryOf($id, $seo) ?? '');
+        $stripped = $category === null ? $title : Str::trim((string) preg_replace('/^\s*【[^】]*】/u', '', $title));
+
+        return [
+            'display_title' => $stripped !== '' ? $stripped : $title,
+            'category' => $category['name'] ?? null,
+        ];
     }
 
     /**
