@@ -120,12 +120,25 @@ class SeoMetaTest extends TestCase
         $this->assertCount(3, $items);
         $this->assertSame([1, 2, 3], array_column($items, 'position'));
         $this->assertSame('Laravel 佇列實戰', $items[2]['name']);
+        $this->assertSame(['首頁', '維運與監控'], [$items[0]['name'], $items[1]['name']]);
+        $this->assertSame(self::BASE.'/', $items[0]['item']);
+        $this->assertSame(route('categories.show', ['category' => 'ops']), $items[1]['item']);
 
         $this->assertStringContainsString('<meta property="article:published_time" content="2026-01-02T03:04:05+08:00">', $html);
         $this->assertStringContainsString('<meta property="article:modified_time" content="2026-02-03T04:05:06+08:00">', $html);
         $this->assertStringContainsString('<meta property="og:image" content="'.self::BASE.'/images/og-default.png">', $html);
         $this->assertStringContainsString('<meta name="twitter:image" content="'.self::BASE.'/images/og-default.png">', $html);
         $this->assertStringContainsString('<meta property="og:image:width" content="1200">', $html);
+    }
+
+    public function test_breadcrumb_has_two_levels_when_article_has_no_category(): void
+    {
+        $this->insertArticle(60, '沒有分類');
+
+        $items = $this->jsonLdBlocks($this->get('/article/60/post-60')->assertOk()->getContent())[1]['itemListElement'];
+
+        $this->assertSame([1, 2], array_column($items, 'position'));
+        $this->assertSame(['首頁', '沒有分類'], array_column($items, 'name'));
     }
 
     public function test_article_seo_image_takes_precedence(): void

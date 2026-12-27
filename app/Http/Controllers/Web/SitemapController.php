@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Content\Application\Services\ArticleTaxonomy;
 use App\Modules\Content\Domain\Repositories\ArticleRepositoryInterface;
 use App\Support\ArticleSlug;
 use Illuminate\Support\Collection;
@@ -10,8 +11,10 @@ use Illuminate\Http\Response;
 
 class SitemapController extends Controller
 {
-    public function __construct(private readonly ArticleRepositoryInterface $articles)
-    {
+    public function __construct(
+        private readonly ArticleRepositoryInterface $articles,
+        private readonly ArticleTaxonomy $taxonomy,
+    ) {
     }
 
     public function index(): Response
@@ -45,6 +48,19 @@ class SitemapController extends Controller
             '    <priority>1.00</priority>',
             '  </url>',
         ];
+
+        // 只列有文章的分類；lastmod 取該分類最新的 updated_at
+        $byCategory = $items->groupBy(fn ($article) => $this->taxonomy->categoryOf($article->id, $article->seo) ?? '');
+        foreach (array_keys(config('categories.categories')) as $category) {
+            if (! $byCategory->has($category)) {
+                continue;
+            }
+            $lines[] = '  <url>';
+            $lines[] = '    <loc>'.$this->xmlEscape($base.'/category/'.$category).'</loc>';
+            $lines[] = '    <lastmod>'.$this->xmlEscape($byCategory->get($category)->max(fn ($article) => $article->updatedAt)->toIso8601String()).'</lastmod>';
+            $lines[] = '    <priority>0.60</priority>';
+            $lines[] = '  </url>';
+        }
 
         foreach ($items as $article) {
             $slug = ArticleSlug::from($article->slug, $article->title, $article->id);

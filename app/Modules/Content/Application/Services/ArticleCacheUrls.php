@@ -10,11 +10,13 @@ use App\Support\ArticleSlug;
  */
 class ArticleCacheUrls
 {
+    public function __construct(private readonly ArticleTaxonomy $taxonomy) {}
+
     /** 與 Web\ArticleController::index 的每頁筆數一致 */
     private const PER_PAGE = 10;
 
     /**
-     * 與文章列表無關、但會列出文章的共用網址（首頁、列表、sitemap、feed、API）。
+     * 與文章列表無關、但會列出文章的共用網址（首頁、列表、分類、sitemap、feed、API）。
      *
      * @return array<int, string>
      */
@@ -24,19 +26,27 @@ class ArticleCacheUrls
 
         // 分頁：與 articles/index.blade.php 的 route('articles.index', ['page' => N]) 逐字相同（含 page=1）；
         // 首頁 /?page=N 也是同一個 controller，Cloudflare 會各自快取。多清一頁（last+1）涵蓋刪除／下架後頁數變少。
-        $last = $this->lastPage();
+        $last = $this->lastPage(Article::query()->webArticle()->where('status', 1)->count());
         for ($page = 1; $page <= $last + 1; $page++) {
             $paths[] = "/article?page={$page}";
             $paths[] = "/?page={$page}";
         }
 
+        // 分類頁同樣多清一頁；沒有文章的分類也要清，否則剛移出最後一篇的分類頁會留著舊內容
+        $idsByCategory = $this->taxonomy->publishedIdsByCategory((int) config('app.user_id', 32));
+        foreach (array_keys(config('categories.categories')) as $slug) {
+            $paths[] = "/category/{$slug}";
+            $last = $this->lastPage(count($idsByCategory->get($slug, [])));
+            for ($page = 1; $page <= $last + 1; $page++) {
+                $paths[] = "/category/{$slug}?page={$page}";
+            }
+        }
+
         return array_map(fn (string $path) => $this->absolute($path), $paths);
     }
 
-    private function lastPage(): int
+    private function lastPage(int $count): int
     {
-        $count = Article::query()->webArticle()->where('status', 1)->count();
-
         return max(1, (int) ceil($count / self::PER_PAGE));
     }
 

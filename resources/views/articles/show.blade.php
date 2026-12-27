@@ -1,15 +1,18 @@
 @extends('layouts.app')
 
 @push('head')
-    @livewireStyles
+    @if($hasComments)
+        @livewireStyles
+    @endif
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github-dark.min.css">
 @endpush
 
 @push('page-styles')
     <style>
         /* sanitize 會移除 inline style，圖片與圖說樣式改由這裡提供 */
+        .panel { container-type: inline-size; }
         .article-content img { max-width: 100%; height: auto; border: 1px solid #e5e7eb; border-radius: 8px; }
-        .article-content .article-caption { text-align: center; color: #6b7280; font-size: 14px; margin-top: -6px; }
+        .article-content .article-caption { text-align: center; color: var(--muted); font-size: 14px; margin-top: -6px; }
         .article-content pre {
             box-sizing: border-box;
             background: var(--code-bg);
@@ -62,6 +65,9 @@
             border-radius: 6px;
             padding: 0;
         }
+        /* github-dark 的章節標題藍（兩種模式）與註解灰（淺色模式）在這裡的底色上對比不足 4.5 */
+        .article-content .hljs-section { color: #79c0ff; }
+        .article-content .hljs-comment, .article-content .hljs-code, .article-content .hljs-formula { color: #a3abb5; }
         .article-content :not(pre) > code {
             background: color-mix(in srgb, var(--primary) 14%, transparent);
             border: 1px solid color-mix(in srgb, var(--primary) 20%, var(--border));
@@ -93,11 +99,27 @@
         .article-content table tbody tr:hover {
             background: color-mix(in srgb, var(--primary) 6%, transparent);
         }
-        /* 手機：寬表格在自己的範圍內左右捲動，長網址與 code 可斷行，不撐寬整頁 */
+        /* 手機：寬表格在自己的範圍內左右捲動，不撐寬整頁 */
         @media (max-width: 640px) {
-            .article-content { overflow-wrap: break-word; }
             .article-content table { display: block; overflow-x: auto; }
         }
+        /* 只放大文字時寬度不變，改用內容寬度與字級的比例判斷（35.3em 約等於上面的 640px） */
+        @container (max-width: 35.3em) {
+            .article-content table { display: block; overflow-x: auto; }
+        }
+        .article-content li { line-height: 1.8; }
+        /* 行內連結的可點高度只有字高；上下補到至少 24px，不影響行距 */
+        .article-content li a { padding-block: 2px; }
+        .toc { margin: 1.2em 0; border: 1px solid var(--border); border-radius: 14px; padding: 4px 16px; }
+        .toc summary { padding: 8px 0; font-weight: 700; line-height: 1.5; cursor: pointer; }
+        .toc ol { margin: 0 0 8px; padding-left: 1.6em; }
+        .toc li a { display: block; padding: 4px 0; line-height: 1.5; }
+        .related { margin: 32px 0 40px; border-top: 1px solid var(--border); }
+        .related ul { list-style: none; margin: 0; padding: 0; }
+        .related li + li { margin-top: 12px; }
+        .related a { display: block; border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; text-decoration: none; line-height: 1.5; font-weight: 700; }
+        .related a:hover { border-color: var(--primary); }
+        .related time { display: block; font-weight: 400; }
         .comment-panel { margin-top: 30px; }
         .comment-item { border-top: 1px solid var(--border); padding: 12px 0; }
         .comment-item p { margin: 0 0 6px; }
@@ -122,7 +144,7 @@
         }
         .comment-tools {
             display: grid;
-            grid-template-columns: 1fr 110px;
+            grid-template-columns: minmax(0, 1fr) 110px;
             gap: 8px;
             margin-bottom: 10px;
         }
@@ -135,13 +157,15 @@
             padding: 9px 10px;
         }
         @media (max-width: 768px) {
-            .comment-tools { grid-template-columns: 1fr; }
+            .comment-tools { grid-template-columns: minmax(0, 1fr); }
         }
     </style>
 @endpush
 
 @push('scripts')
-    @livewireScripts
+    @if($hasComments)
+        @livewireScripts
+    @endif
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js" defer></script>
     {{-- common bundle 不含 nginx / dockerfile，文章裡有用到 --}}
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/languages/nginx.min.js" defer></script>
@@ -376,13 +400,31 @@
 @endsection
 
 @section('content')
-    <a href="{{ route('articles.index') }}">← Back to list</a>
+    <a href="{{ route('articles.index') }}">← 回文章列表</a>
     <h1>{{ $article->title }}</h1>
-    <p class="meta">{{ $article->authorName }} • Updated {{ $article->updatedAt->format('Y-m-d H:i:s') }}</p>
+    <p class="meta">{{ $article->authorName }}・更新於 <time datetime="{{ $article->updatedAt->toDateString() }}">{{ $article->updatedAt->format('Y-m-d') }}</time>@if($category !== null)・<a href="{{ route('categories.show', ['category' => $category['slug']]) }}">{{ $category['name'] }}</a>@endif</p>
 
     <article class="article-content">
         {!! $safeContentHtml !!}
     </article>
 
-    <livewire:comment-panel :article-id="$article->id" />
+    @if($related->isNotEmpty())
+        <section class="related">
+            <h2>接著看</h2>
+            <ul>
+                @foreach($related as $item)
+                    <li>
+                        <a href="{{ route('articles.show', ['id' => $item['id'], 'slug' => $item['slug']]) }}">
+                            {{ $item['title'] }}
+                            <time class="meta" datetime="{{ $item['created_at']->toDateString() }}">{{ $item['created_at']->format('Y-m-d') }}</time>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
+    @if($hasComments)
+        <livewire:comment-panel :article-id="$article->id" />
+    @endif
 @endsection

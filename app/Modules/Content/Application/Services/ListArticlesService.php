@@ -26,11 +26,12 @@ class ListArticlesService
      * @param int $page
      * @param int $perPage
      * @param string $search
+     * @param  array<int, int>|null  $ids  只列這些文章（分類頁）；null 表示不限制
      * @return LengthAwarePaginator
      */
-    public function handle(int $userId, int $page, int $perPage, string $search = ''): LengthAwarePaginator
+    public function handle(int $userId, int $page, int $perPage, string $search = '', ?array $ids = null): LengthAwarePaginator
     {
-        $paginator = $this->articles->paginatePublishedByUser($userId, $page, $perPage, $search);
+        $paginator = $this->articles->paginatePublishedByUser($userId, $page, $perPage, $search, $ids);
         $items = collect($paginator->items())->map(function ($article) {
             return [
                 'id' => $article->id,

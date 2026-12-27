@@ -26,7 +26,7 @@ class ListArticlesServiceTest extends TestCase
 
 class FakeArticleRepository implements ArticleRepositoryInterface
 {
-    public function paginatePublishedByUser(int $userId, int $page, int $perPage, string $search = ''): LengthAwarePaginator
+    public function paginatePublishedByUser(int $userId, int $page, int $perPage, string $search = '', ?array $ids = null): LengthAwarePaginator
     {
         $items = collect([
             new ArticleEntity(1, 32, 'Laravel Test Article', '<p>demo</p>', 1, CarbonImmutable::now()),
@@ -46,6 +46,16 @@ class FakeArticleRepository implements ArticleRepositoryInterface
     }
 
     public function latestPublishedByUser(int $userId, int $limit): Collection
+    {
+        return collect();
+    }
+
+    public function publishedByIds(int $userId, array $ids): Collection
+    {
+        return collect();
+    }
+
+    public function publishedSeoByUser(int $userId): Collection
     {
         return collect();
     }

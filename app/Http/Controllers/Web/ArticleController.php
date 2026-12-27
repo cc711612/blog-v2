@@ -3,14 +3,18 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Content\Application\Services\ArticleTaxonomy;
 use App\Modules\Content\Application\Services\ListArticlesService;
 use App\Modules\Content\Application\Services\ShowArticleService;
 use App\Modules\Content\Domain\Entities\ArticleEntity;
 use App\Modules\Content\Domain\Repositories\ArticleRepositoryInterface;
+use App\Modules\Content\Domain\Repositories\CommentRepositoryInterface;
 use App\Support\ArticleHtmlSanitizer;
 use App\Support\ArticleSlug;
+use App\Support\ArticleToc;
 use App\ViewModels\SeoMetaData;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 
 class ArticleController extends Controller
@@ -19,6 +23,8 @@ class ArticleController extends Controller
         private readonly ListArticlesService $listArticles,
         private readonly ShowArticleService $showArticle,
         private readonly ArticleRepositoryInterface $articles,
+        private readonly CommentRepositoryInterface $comments,
+        private readonly ArticleTaxonomy $taxonomy,
     ) {}
 
     /**
@@ -31,25 +37,25 @@ class ArticleController extends Controller
         $articles = $this->listArticles->handle(32, $page, 10, $search);
         // 超出最後一頁不能回 200 空列表（soft 404）
         abort_if($page > 1 && $articles->isEmpty(), 404);
-        // 側欄只要 5 個標題，直接取最新 5 篇，不必跑完整列表 service（省 5 次 COUNT 與一次分頁查詢）
-        $recentArticles = $this->articles->latestPublishedByUser(32, 5)
-            ->map(fn (ArticleEntity $article) => [
-                'id' => $article->id,
-                'slug' => ArticleSlug::from($article->slug, $article->title, $article->id),
-                'title' => $article->title,
-                'created_at' => $article->createdAt ?? $article->updatedAt,
-            ]);
 
-        $popularKeywords = $this->buildPopularKeywords();
-        $seoMeta = $this->buildIndexSeoMeta($search, $page);
+        return $this->renderIndex($articles, $this->buildIndexSeoMeta($search, $page), $search);
+    }
 
-        return view('articles.index', [
-            'articles' => $articles,
-            'search' => $search,
-            'recentArticles' => $recentArticles,
-            'popularKeywords' => $popularKeywords,
-            'seoMeta' => $seoMeta,
-        ]);
+    /**
+     * Render category listing page.
+     */
+    public function category(Request $request, string $category)
+    {
+        $current = $this->taxonomy->find($category);
+        abort_if($current === null, 404);
+
+        $page = max(1, (int) $request->integer('page', 1));
+        $ids = $this->taxonomy->publishedIdsByCategory(32)->get($category, []);
+        $articles = $this->listArticles->handle(32, $page, 10, '', $ids);
+        // 沒有文章的分類、超出最後一頁都不能回 200 空列表（soft 404）
+        abort_if($articles->isEmpty(), 404);
+
+        return $this->renderIndex($articles, $this->buildCategorySeoMeta($current, $page), '', $current);
     }
 
     /**
@@ -67,11 +73,42 @@ class ArticleController extends Controller
 
         // 內文輸出前先白名單 sanitize（ADR-001）；SEO 描述也由乾淨的 HTML 產生，避免 script 內容洩進 meta
         $safeContentHtml = ArticleHtmlSanitizer::clean($article->contentHtml);
-        $seoMeta = $this->buildShowSeoMeta($article, $safeContentHtml);
+        $category = $this->taxonomy->find($this->taxonomy->categoryOf($article->id, $article->seo) ?? '');
+        $seoMeta = $this->buildShowSeoMeta($article, $safeContentHtml, $category);
+        $related = $this->articles
+            ->publishedByIds(32, $this->taxonomy->relatedIds(32, $article->id, $article->seo))
+            ->map(fn (ArticleEntity $item) => [
+                'id' => $item->id,
+                'slug' => ArticleSlug::from($item->slug, $item->title, $item->id),
+                'title' => $item->title,
+                'created_at' => $item->createdAt ?? $item->updatedAt,
+            ]);
 
         return view('articles.show', [
             'article' => $article,
-            'safeContentHtml' => $safeContentHtml,
+            // 目錄在 SEO 描述算完後才加，避免目錄文字混進描述
+            'safeContentHtml' => ArticleToc::apply($safeContentHtml),
+            'category' => $category,
+            'related' => $related,
+            // 沒有留言就不顯示留言區，也不載入 Livewire
+            'hasComments' => $this->comments->countPublishedByArticle($article->id) > 0,
+            'seoMeta' => $seoMeta,
+        ]);
+    }
+
+    /**
+     * 首頁、文章列表、搜尋與分類頁共用的版型。
+     *
+     * @param  array{slug: string, name: string, description: string}|null  $category
+     */
+    private function renderIndex(LengthAwarePaginator $articles, SeoMetaData $seoMeta, string $search, ?array $category = null)
+    {
+        return view('articles.index', [
+            'articles' => $articles,
+            'search' => $search,
+            'category' => $category,
+            'categories' => $this->taxonomy->publishedIdsByCategory(32)->keys()
+                ->map(fn (string $slug) => $this->taxonomy->find($slug)),
             'seoMeta' => $seoMeta,
         ]);
     }
@@ -129,9 +166,38 @@ class ArticleController extends Controller
     }
 
     /**
-     * Build SEO metadata for article detail page.
+     * Build SEO metadata for category listing page.
+     *
+     * @param  array{slug: string, name: string, description: string}  $category
      */
-    private function buildShowSeoMeta(ArticleEntity $article, string $safeContentHtml): SeoMetaData
+    private function buildCategorySeoMeta(array $category, int $page): SeoMetaData
+    {
+        $siteName = (string) config('seo.site_name');
+        $pageLabel = $page > 1 ? ' 第 '.$page.' 頁' : '';
+        $title = $category['name'].'文章'.$pageLabel.'｜'.$siteName;
+
+        return new SeoMetaData(
+            title: $title,
+            description: $category['description'].$pageLabel,
+            keywords: $category['name'].',blog,部落格,後端工程師',
+            canonical: route('categories.show', array_filter([
+                'category' => $category['slug'],
+                'page' => $page > 1 ? $page : null,
+            ])),
+            siteName: $siteName,
+            ogImage: $this->defaultOgImage($this->siteBase()),
+            ogImageAlt: $title,
+            ogImageWidth: (int) config('seo.og_image.width'),
+            ogImageHeight: (int) config('seo.og_image.height'),
+        );
+    }
+
+    /**
+     * Build SEO metadata for article detail page.
+     *
+     * @param  array{slug: string, name: string, description: string}|null  $category
+     */
+    private function buildShowSeoMeta(ArticleEntity $article, string $safeContentHtml, ?array $category): SeoMetaData
     {
         $defaultKeywords = 'blog,部落格,個人文章,個人部落格,工程師,Laravel,laravel,php,後端工程師,backend';
         $fallbackDescription = Str::limit(strip_tags($safeContentHtml), 150);
@@ -153,6 +219,13 @@ class ArticleController extends Controller
         $modifiedTime = $article->updatedAt->toIso8601String();
         $person = $this->authorPerson($base);
 
+        // 首頁 › 分類 › 文章；沒有分類的文章只有兩層
+        $breadcrumbs = [['name' => '首頁', 'item' => $base.'/']];
+        if ($category !== null) {
+            $breadcrumbs[] = ['name' => $category['name'], 'item' => route('categories.show', ['category' => $category['slug']])];
+        }
+        $breadcrumbs[] = ['name' => $title, 'item' => $canonical];
+
         $jsonLd = [
             [
                 '@context' => 'https://schema.org',
@@ -171,11 +244,11 @@ class ArticleController extends Controller
             [
                 '@context' => 'https://schema.org',
                 '@type' => 'BreadcrumbList',
-                'itemListElement' => [
-                    ['@type' => 'ListItem', 'position' => 1, 'name' => $siteName, 'item' => $base.'/'],
-                    ['@type' => 'ListItem', 'position' => 2, 'name' => '文章列表', 'item' => route('articles.index')],
-                    ['@type' => 'ListItem', 'position' => 3, 'name' => $title, 'item' => $canonical],
-                ],
+                'itemListElement' => array_map(
+                    fn (array $crumb, int $index) => ['@type' => 'ListItem', 'position' => $index + 1, ...$crumb],
+                    $breadcrumbs,
+                    array_keys($breadcrumbs),
+                ),
             ],
         ];
 
@@ -216,32 +289,6 @@ class ArticleController extends Controller
             '@type' => 'Person',
             'name' => (string) config('seo.author_name'),
             'url' => $base.'/',
-        ];
-    }
-
-    /**
-     * Return fixed popular keyword list.
-     *
-     * @return array<int, string>
-     */
-    private function buildPopularKeywords(): array
-    {
-        return [
-            'Docker',
-            'Linux',
-            'Node.js',
-            'Nginx',
-            'Ubuntu',
-            'Laravel',
-            'PHP',
-            'MySQL',
-            'Redis',
-            'Git',
-            'JavaScript',
-            'Vue.js',
-            'AWS',
-            'Python',
-            'React',
         ];
     }
 }
